@@ -105,8 +105,13 @@ def train(cfg: dict, seed: int, group: str, name: str, use_wandb: bool, video: b
     wandb_run = None
     if use_wandb:
         import wandb
+        # Locally the key comes from .env; on Kaggle the notebook puts the Kaggle
+        # Secret into the environment (load_dotenv never overrides an existing var).
         load_dotenv(ROOT / ".env")
-        wandb.login(key=os.environ["WEIGHTS_BIASES_API_KEY"], verify=False)
+        key = os.environ.get("WEIGHTS_BIASES_API_KEY")
+        if not key:
+            raise SystemExit("WEIGHTS_BIASES_API_KEY not set (.env locally, Kaggle Secret on Kaggle)")
+        wandb.login(key=key, verify=False)
         wandb_run = wandb.init(project=WANDB_PROJECT, group=group, name=name, job_type=cfg["algo"],
                                config={**cfg, "seed": seed}, reinit="finish_previous")
         # Each family of metrics gets its own x-axis.
