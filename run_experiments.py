@@ -72,7 +72,9 @@ def run(job, no_wandb):
     p = subprocess.run([sys.executable, str(ROOT / "train.py"), *args] + (["--no-wandb"] if no_wandb else []),
                        capture_output=True, text=True, encoding="utf-8", errors="replace", env=env, cwd=ROOT)
     if p.returncode == 0:
-        print("OK   " + (p.stdout.strip().splitlines() or ["<no output>"])[-1], flush=True)
+        lines = p.stdout.strip().splitlines() or ["<no output>"]
+        warnings = "".join(f"\n     {l}" for l in lines if l.startswith("WARNING"))
+        print("OK   " + lines[-1] + warnings, flush=True)
         return True
     print(f"FAIL {name}\n{p.stderr[-2000:]}", flush=True)
     return False

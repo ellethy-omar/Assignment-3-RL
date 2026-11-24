@@ -58,11 +58,7 @@ def write_csv(path: Path, rows: list[dict]):
 
 def test_agent(agent, cfg, out_dir: Path, tag: str, wandb_run, video: bool) -> dict:
     """Run cfg['test_episodes'] greedy episodes and log every episode's duration."""
-    env = gym.make(cfg["env_id"], render_mode="rgb_array" if video else None)
-    if video:
-        # Record only the first test episode to keep storage small.
-        env = RecordVideo(env, video_folder=str(ROOT / "videos" / out_dir.name),
-                          name_prefix=f"{out_dir.name}-{tag}", episode_trigger=lambda ep: ep == 0)
+    env = gym.make(cfg["env_id"])
     rows = []
     for i in range(cfg["test_episodes"]):
         length, ret = run_greedy_episode(agent, env, TEST_SEED_BASE + i)
@@ -81,10 +77,31 @@ def test_agent(agent, cfg, out_dir: Path, tag: str, wandb_run, video: bool) -> d
     if wandb_run:
         import wandb
         wandb_run.log({f"{tag}/duration_hist": wandb.Histogram(d)})
-        if video:
-            for mp4 in sorted((ROOT / "videos" / out_dir.name).glob(f"{out_dir.name}-{tag}*.mp4")):
-                wandb_run.log({f"{tag}/video": wandb.Video(str(mp4), format="mp4")})
+    if video:
+        record_video(agent, cfg, out_dir, tag, wandb_run)
     return stats
+
+
+def record_video(agent, cfg, out_dir: Path, tag: str, wandb_run):
+    """Record one greedy episode with the RecordVideo wrapper.
+
+    It replays test episode 0 (same seed, deterministic greedy policy -> same
+    trajectory). It is separate from the 100 test episodes so that a video/ffmpeg
+    problem can never destroy a finished training run: it only prints a warning.
+    """
+    folder = ROOT / "videos" / out_dir.name
+    try:
+        env = RecordVideo(gym.make(cfg["env_id"], render_mode="rgb_array"), video_folder=str(folder),
+                          name_prefix=f"{out_dir.name}-{tag}", episode_trigger=lambda ep: ep == 0)
+        run_greedy_episode(agent, env, TEST_SEED_BASE)
+        env.close()  # the mp4 is written here
+        if wandb_run:
+            import wandb
+            for mp4 in sorted(folder.glob(f"{out_dir.name}-{tag}*.mp4")):
+                wandb_run.log({f"{tag}/video": wandb.Video(str(mp4), format="mp4")})
+    except Exception as e:  # noqa: BLE001 - a missing video must not lose the run's results
+        print(f"WARNING: video recording failed for {out_dir.name} ({type(e).__name__}: {e}). "
+              "Results are saved; see README 'Video troubleshooting'.", flush=True)
 
 
 def train(cfg: dict, seed: int, group: str, name: str, use_wandb: bool, video: bool) -> dict:

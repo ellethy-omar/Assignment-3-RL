@@ -58,6 +58,17 @@ tracked in Weights & Biases (project **`cmps458-assignment3-dqn`**).
 empty `/kaggle/working`, so to resume across commits, add the previous version's output as an input
 and copy `results/` back first. Simplest fix: use `SEEDS = [0, 1]`.
 
+### Video troubleshooting
+The cell right after the setup writes a 20-step test video and prints the package versions. If it fails
+with `TypeError: must be real number, not NoneType`, an old **moviepy 1.0.3** is being used. That version
+is incompatible with `decorator` ≥ 5 and loses the video's fps. Fix:
+`!pip install -U "moviepy>=2.1"` (or, if something pins moviepy 1.x, `!pip install "decorator<5"`),
+then re-run the check.
+
+Even if recording fails during training, the run is **not** lost. The 100 test episodes run without the
+recorder, and the video is recorded afterwards as one extra episode, a replay of test episode 0. A
+failure there only prints a `WARNING` line.
+
 ### The combined report notebook (`A3_4_Report`)
 1. Import `A3_4_Report.ipynb` the same way.
 2. **Add Input** (right panel) **→ Your Work → Notebooks**, then add the three finished training notebooks.

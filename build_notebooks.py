@@ -42,7 +42,29 @@ def notebook(cells):
 
 INSTALL = '''
 # Kaggle images already ship PyTorch; add/upgrade the rest.
-!pip install -q -U wandb "gymnasium[classic-control]>=1.0" moviepy python-dotenv
+# moviepy>=2.1 is required: Kaggle's preinstalled moviepy 1.0.3 is broken with the current
+# `decorator` package (RecordVideo then crashes with "must be real number, not NoneType").
+!pip install -q -U wandb "gymnasium[classic-control]>=1.0" "moviepy>=2.1" python-dotenv
+'''
+
+# Fail fast: check the installed versions and write a short test video BEFORE hours of training.
+CHECK = '''
+sh("-c", """
+from importlib.metadata import version
+import pathlib, tempfile
+import gymnasium as gym
+from gymnasium.wrappers import RecordVideo
+print({p: version(p) for p in ("gymnasium", "moviepy", "decorator", "torch", "wandb")})
+d = tempfile.mkdtemp()
+env = RecordVideo(gym.make("CartPole-v1", render_mode="rgb_array"), d, episode_trigger=lambda ep: True)
+env.reset(seed=0)
+for _ in range(20):
+    env.step(env.action_space.sample())
+env.close()
+mp4 = list(pathlib.Path(d).glob("*.mp4"))
+assert mp4, "RecordVideo wrote no file"
+print("video check OK:", mp4[0].name, mp4[0].stat().st_size, "bytes")
+""")
 '''
 
 # Helper used instead of "!python ..." so paths with spaces/non-ASCII characters
@@ -121,6 +143,8 @@ RUN_SWEEP = True      # phase 2 + 3 (hyper-parameter sweep); the longest part
 '''),
         code(INSTALL),
         code(SETUP),
+        md("Video check: if this cell fails, see *Video troubleshooting* in the README before training."),
+        code(CHECK),
         *writefile_cells(TRAIN_SOURCES),
         md("## ① Baseline: DQN vs DDQN\nSame hyper-parameters, only the TD target differs. "
            "Seed 0 also records a video of the first test episode."),
