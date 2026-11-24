@@ -1,0 +1,15 @@
+# Secrets - never commit the real API key
+.env
+results/
+videos/
+# Local environment / caches
+.venv/
+__pycache__/
+*.pyc
+
+# W&B local run cache (everything is already synced to wandb.ai)
+wandb/
+
+# Per-run artefacts of the hyper-parameter sweep (large, regenerable).
+# Only baseline/best runs are kept (see README).
+results/ablation_*/
